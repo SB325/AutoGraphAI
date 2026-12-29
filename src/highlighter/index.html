@@ -25,9 +25,27 @@
             color: #333;
             white-space: pre-wrap; /* Keeps formatting from python strings intact */
         }
-        /* Custom highlight rule styled completely via CSS */
+        /* Custom highlight rules styled completely via CSS */
         ::highlight(python-managed-highlight) {
             background-color: #3bff55;
+            color: #000;
+            border-radius: 3px;
+        }
+        /* Noun (NNP) highlight - orange */
+        ::highlight(noun-highlight) {
+            background-color: #ffa500;
+            color: #000;
+            border-radius: 3px;
+        }
+        /* Adjective(s) + singular noun (NN) combination highlight - yellow */
+        ::highlight(adj-noun-highlight) {
+            background-color: #ffeb3b;
+            color: #000;
+            border-radius: 3px;
+        }
+        /* Consecutive singular noun (NN) combination highlight - salmon */
+        ::highlight(nn-highlight) {
+            background-color: #fa8072;
             color: #000;
             border-radius: 3px;
         }
@@ -56,18 +74,161 @@
 
         // 2. Clear out older highlights
         CSS.highlights.delete("python-managed-highlight");
+        CSS.highlights.delete("noun-highlight");
+        CSS.highlights.delete("adj-noun-highlight");
+        CSS.highlights.delete("nn-highlight");
 
-        // 3. Loop through your data objects and create Range boundaries
-        const ranges = payload.ranges.map(item => {
+        // 3. Build a Range for every token (ranges and tag are parallel arrays)
+        const tags = payload.tag || [];
+        const n = payload.ranges.length;
+        const tokenRanges = payload.ranges.map((item, i) => {
             const range = new Range();
             range.setStart(textNode, item.start);
             range.setEnd(textNode, item.start + item.length);
             return range;
         });
 
-        // 4. Register the highlights to display instantly in UI
-        const textHighlight = new Highlight(...ranges);
-        CSS.highlights.set("python-managed-highlight", textHighlight);
+        // 4. NEW: Combine NNP HYPH NNP into a single combined NNP token (orange)
+        const consumed = new Array(n).fill(false);
+        const nnpHyphenSpans = [];
+        for (let i = 0; i < n - 2; i++) {
+            if (consumed[i] || consumed[i + 1] || consumed[i + 2]) continue;
+            if (
+                tags[i] === "NNP" &&
+                tags[i + 1] === "HYPH" &&
+                tags[i + 2] === "NNP"
+            ) {
+                nnpHyphenSpans.push({
+                    start: payload.ranges[i].start,
+                    length:
+                        payload.ranges[i + 2].start +
+                        payload.ranges[i + 2].length -
+                        payload.ranges[i].start,
+                });
+                consumed[i] = true;
+                consumed[i + 1] = true;
+                consumed[i + 2] = true;
+                i += 2;
+            }
+        }
+
+        // 5. Combine JJ HYPH NN and NN HYPH NN into a single combined NN token (salmon)
+        const jjHyphenNnSpans = [];
+        for (let i = 0; i < n - 2; i++) {
+            if (consumed[i] || consumed[i + 1] || consumed[i + 2]) continue;
+            if (
+                (tags[i] === "JJ" || tags[i] === "NN") &&
+                tags[i + 1] === "HYPH" &&
+                tags[i + 2] === "NN"
+            ) {
+                jjHyphenNnSpans.push({
+                    start: payload.ranges[i].start,
+                    length:
+                        payload.ranges[i + 2].start +
+                        payload.ranges[i + 2].length -
+                        payload.ranges[i].start,
+                });
+                consumed[i] = true;
+                consumed[i + 1] = true;
+                consumed[i + 2] = true;
+                i += 2;
+            }
+        }
+
+        // 6. Combine JJ...JJ + NN into a single match (yellow). Only NN triggers this;
+        //    NNP, NNPS, and NNS are never combined, even when preceded by JJ.
+        const combinedSpans = []; // { start, length }
+
+        for (let i = 0; i < n; i++) {
+            if (tags[i] === "NN" && !consumed[i]) {
+                // Scan backward for immediately-preceding consecutive unconsumed JJ token(s)
+                let j = i - 1;
+                let jjCount = 0;
+                while (j >= 0 && tags[j] === "JJ" && !consumed[j]) {
+                    jjCount++;
+                    j--;
+                }
+                if (jjCount > 0) {
+                    const startIdx = j + 1;
+                    const endIdx = i;
+                    combinedSpans.push({
+                        start: payload.ranges[startIdx].start,
+                        length:
+                            payload.ranges[endIdx].start +
+                            payload.ranges[endIdx].length -
+                            payload.ranges[startIdx].start,
+                    });
+                    for (let k = startIdx; k <= endIdx; k++) {
+                        consumed[k] = true;
+                    }
+                }
+            }
+        }
+
+        // 5. All unconsumed NN tokens → salmon. Group consecutive runs into single spans;
+        //    standalone NN tokens also become salmon (single-token spans).
+        const salmonSpans = [];
+        for (let i = 0; i < n; i++) {
+            if (consumed[i] || tags[i] !== "NN") continue;
+            let end = i;
+            while (end + 1 < n && !consumed[end + 1] && tags[end + 1] === "NN") {
+                end++;
+            }
+            salmonSpans.push({
+                start: payload.ranges[i].start,
+                length:
+                    payload.ranges[end].start +
+                    payload.ranges[end].length -
+                    payload.ranges[i].start,
+            });
+            for (let k = i; k <= end; k++) {
+                consumed[k] = true;
+            }
+            i = end;
+        }
+
+        // 6. Classify unconsumed tokens: NNP -> orange, everything else -> green
+        const nnpRanges = [];
+        const otherRanges = [];
+        for (let i = 0; i < n; i++) {
+            if (consumed[i]) continue;
+            if (tags[i] === "NNP") {
+                nnpRanges.push(tokenRanges[i]);
+            } else {
+                otherRanges.push(tokenRanges[i]);
+            }
+        }
+
+        // 7. Build Range objects for the combined spans
+        const yellowRanges = combinedSpans.map((s) => {
+            const range = new Range();
+            range.setStart(textNode, s.start);
+            range.setEnd(textNode, s.start + s.length);
+            return range;
+        });
+
+        const salmonRanges = salmonSpans.map((s) => {
+            const range = new Range();
+            range.setStart(textNode, s.start);
+            range.setEnd(textNode, s.start + s.length);
+            return range;
+        });
+
+        const toRange = (s) => {
+            const range = new Range();
+            range.setStart(textNode, s.start);
+            range.setEnd(textNode, s.start + s.length);
+            return range;
+        };
+        const nnpHyphenRanges = nnpHyphenSpans.map(toRange);     // NNP HYPH NNP -> orange
+        const jjHyphenNnRanges = jjHyphenNnSpans.map(toRange);   // JJ HYPH NN  -> salmon
+
+        // 8. Register the highlights: yellow (JJ+NN), salmon (NN, JJ-HYPH-NN),
+        //    orange (NNP, NNP-HYPH-NNP), green (other)
+        CSS.highlights.set("adj-noun-highlight", new Highlight(...yellowRanges));
+        CSS.highlights.set("nn-highlight", new Highlight(...salmonRanges, ...jjHyphenNnRanges));
+        CSS.highlights.set("noun-highlight", new Highlight(...nnpRanges, ...nnpHyphenRanges));
+        CSS.highlights.set("python-managed-highlight", new Highlight(...otherRanges));
     };
 
     eventSource.onerror = (error) => {

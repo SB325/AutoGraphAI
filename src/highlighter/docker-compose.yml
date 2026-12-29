@@ -10,5 +10,7 @@ services:
     environment:
       - PYTHONUNBUFFERED=1
       - HIGHLIGHTER_PORT=${HIGHLIGHTER_PORT}
+    profiles:
+      - graph
     networks:
      - homeserver

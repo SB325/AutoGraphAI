@@ -23,6 +23,7 @@ class HighlightRange(BaseModel):
 class HighlightRequest(BaseModel):
     text: str
     ranges: List[HighlightRange]
+    tag: List[str] = []
 
 @app.get("/", response_class=HTMLResponse)
 async def get_ui():
