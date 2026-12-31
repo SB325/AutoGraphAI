@@ -1,0 +1,174 @@
+############ Controlled Vocabulary Builder ################
+
+
+###########################################################
+from typing import Annotated, Literal, Union
+from typing_extensions import TypedDict
+from operator import add
+from langgraph.graph import MessagesState # comes prebuilt with a list of AnyMessage objects and add_messages reducer
+from langgraph.types import interrupt
+from dotenv import load_dotenv
+import pdb
+import asyncio
+import uuid
+
+load_dotenv()
+
+class InputState(MessagesState):
+    token: str
+    context: str
+    first_character_index: int
+
+class OutputState(MessagesState):
+    controlled_vocab_object: str
+    metadata_object: str
+
+class OverallState(MessagesState):
+    token: str
+    context: str
+    authority: str = "Sheldon Bish"
+    controlled_vocab_object: str  # create pydantic BaseModel for this object based on schemas/vocabulary.
+    metadata_object: str            # create pydantic BaseModel for this object based on schemas/metadata.
+    token_format_check_counter: int
+
+def token_cleanup_agent(
+        input_state: InputState,
+        overall_state: OverallState
+    ) -> Route[
+        "token_form_check",
+    ]:
+    # make a call to litellm that will make a call to the vllm Upstream.
+    short_uuid = uuid.uuid4().hex[:6]
+    payload = {
+        system_prompt: "You are a spell checker.",
+        user_prompt: f"If the token {input_state['token']} has odd 
+            characters or severe mispelling, fix it and return only 
+            the fixed token. Ex: \"Harrison Ford)[21]\" should be \"Harrison Ford\"",
+        session_id: f"token_cleanup-{short_uuid}",
+        provider: "local",
+        max_tokens: 1000
+    }
+    # post payload to /run endpoint with requests. use requests with backoff retries.
+    response = requests(http://url:port, payload=payload)
+
+    # This counter limits the number of times the token_cleanup_agent loops back to token_form check node.
+    # Langgraph may have a better way to control this count. Use that way.
+    cnt = cnt +1
+    
+    return Command(
+        # state update
+        update={
+            "token_format_check_counter": cnt, 
+            "token": response.get("ouptut", ""),    # This should be the cleaned token.
+            },
+        goto="token_form_check"
+    )
+
+def token_form_check(
+        input_state: InputState,
+    ) -> Literal[
+            "token_cleanup_agent"
+            "extract_structural_meta"
+            "extract_administrative_meta"
+            "extract_descriptive_meta"
+        ]:
+#    """Route based on whether kev determines that token contains strange characters or not."""
+#   place kev call here:
+    state: f"The token \n {input_state['token']}\n is a noun that may or may not be ill formed."
+    questions = {
+        "is_well_formed": QuestionSpec(type="noul", text="Does the structure of this token string ill formed?")
+    }
+    result = evaluate(state=state, questions=questions)
+    cnt = cnt +1
+    if result == False:
+        return Command(
+            # control flow
+            goto="token_cleanup_agent"
+        )
+    else:
+        return Command(  # branch to all three so they run in parallel
+            goto="extract_structural_meta",
+            goto="extract_administrative_meta"
+            goto="extract_descriptive_meta"
+            )
+
+def extract_structural_meta(
+        input_state: InputState,
+        overall_state: OverallState,
+    ) -> OverallState:
+    # The user needs to supply the source_type, source_location, filename, 
+    #  from the command line input that started in __main__.
+    #  first_character_index comes from input_state object.
+    #  insert_date is the current date in posixtime_ms.
+    #  authority is in overall_state['authority'], and 
+    #  extraction_tools comes from os.getenv("SPACY_MODEL") which should be "en_core_web_sm"
+
+def extract_administrative_meta(
+        overall_state: OverallState,
+    ) -> OverallState:
+    # overall_state["metadata_object"]["administrative"]["name"] is the name of the concept that the overall_state["token"] represents. can be the token itself if appropriate.
+    #  An agent call will be necessary to make this distinction and provide the value. The agent invocation via API is similar to the token_cleanup_agent node.
+    # access_tags should be filled out by agent call as well.
+    #  vocabulary_id should be a guid
+    # Route to add_pii() node to adjudicate whether or not token is PII (email, address, name, other personal identifier)
+
+def add_pii(
+        input_state: InputState,
+        overall_state: OverallState,
+    ) -> OverallState:
+    # use kev interface to ask the question f"Is {input_state["token"]}  Personally identifiable information?" with a Noul response (True/False) If True, 
+    #  change value of overall_state["metadata_object"]["administrative"]["access_tags"] to "PII".
+
+def existing_concept_check(
+        input_state: InputState,
+        overall_state: OverallState
+    ) -> OverallState:
+    # If input_state["token"] is found as an exisiting standardized label or alias from a vocab_metadata object, 
+    #  which should correspond to a text location index at overall_state["metadata_object"]["structural"]["Instances"]["first_character_index"], then do nothing. 
+    #  If it is deemed to be an alias of an existing standardized label, then append it to the overall_state["metadata_object"]["structural"]["Instances"] list. 
+    # If input_state["token"] is not found anywhere or associated with an existing token, then instantiate it in a new overall_state["metadata_object"]["structural"]["Instances"] entry
+    #  and give it a new standardized label in the controlled vocabulary (vocab_metadata)
+
+if __name__ == "__main__":
+    # The content of the metadata, especially the structural comes from a file in the
+    #  AutoGraphAI/src/entity_extraction/text_samples/ directory. create a cli argument
+    #  interface to collect this filename.
+
+    # builder = StateGraph(OverallState,input_schema=InputState,output_schema=OutputState)
+
+    # builder.add_node(user_interface)
+    # builder.add_node(llm_server)
+
+    # builder.add_node(speech_to_text)
+    # builder.add_node(nsfw_input_filter)
+    # builder.add_node(image_or_joke_filter)
+    # builder.add_node(llm_orchestrator)
+    # builder.add_node(inappropriate_input_handler)
+    # builder.add_node(invalid_input_handler)
+    # builder.add_node(text_to_image_generator)
+    # builder.add_node(funny_joke_generator)
+    # builder.add_node(nsfw_output_filter)
+
+    # Inbound edges
+    # builder.add_edge(START, "user_interface")
+    # builder.add_edge("user_interface", "llm_server")
+
+    # builder.add_edge(START, "speech_to_text")
+    # builder.add_edge("speech_to_text", "nsfw_input_filter")
+    # builder.add_edge("nsfw_input_filter", "image_or_joke_filter")
+    # builder.add_edge("image_or_joke_filter", "llm_orchestrator")
+    # builder.add_conditional_edges("llm_orchestrator", route_decision)
+
+    # Outbound edges
+    # builder.add_edge("llm_server", "user_interface")
+    # builder.add_edge("text_to_speech", END)
+
+    # builder.add_edge("text_to_image_generator", "nsfw_output_filter")
+    # builder.add_edge("funny_joke_generator", "nsfw_output_filter")
+    # builder.add_edge("nsfw_output_filter", "llm_orchestrator")
+    # builder.add_edge("nsfw_output_filter", "llm_orchestrator")
+    # builder.add_edge("llm_orchestrator","text_to_speech")
+    # builder.add_edge("text_to_speech", END)
+
+    # graph = builder.compile()
+    # graph.invoke({"user_input":"My"})

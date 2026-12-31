@@ -1,0 +1,22 @@
+{
+  "Standardized_label": {
+    "Description": "Formal label name of concept without acronyms or abbreviations.",
+    "Format": "str",
+    "Example": "Duke's Mayonnaise Company LLC"
+  },
+  "Definition": {
+    "Description": "Formal, specific, semantic meaning of the concept.",
+    "Format": "str",
+    "Example": "Duke's Mayo Company is a privately held, pure-play condiments manufacturer headquartered in Richmond, Virginia."
+  },
+  "Aliases": {
+    "Description": "Alternative label names of concept, including lemmas, acronyms or abbreviations.",
+    "Format": "list[str]",
+    "Example": ["Duke's Mayonnaise Company LLC", "Duke's", "DMC"]
+  },
+  "Related_concepts": {
+    "Description": "Concepts related to this one. If this concept is a product name, a related concept might be the brand name.",
+    "Format": "list[str]",
+    "Example": ["Sauer Brands Inc", "Condiment"]
+  }
+}

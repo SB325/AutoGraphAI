@@ -9,7 +9,7 @@ target_in_docker = True
 target_behind_proxy = False
 
 load_dotenv(dotenv_path='../../../../.env')
-highlighter_port = int(os.getenv("HIGHLIGHTER_PORT"))
+highlighter_port = int(os.getenv("HIGHLIGHTER_PORT", 8000))
 base_url = os.getenv("MY_DNS_NAME")
 user = os.getenv("PROXY_USER")
 pw = os.getenv("PROXY_PASSWORD")

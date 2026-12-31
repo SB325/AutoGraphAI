@@ -4,7 +4,7 @@ from dotenv import load_dotenv
 from entities_to_ui import display_text_annotations
 import os
 import argparse
-import pdb
+import json
 
 load_dotenv()
 spacy_model = os.getenv("SPACY_MODEL")
@@ -82,8 +82,22 @@ spacy_model = os.getenv("SPACY_MODEL")
 #     "CARDINAL": "Numerals, digits, or amounts that do not fit into other types.",
 # }
 
-def analyze_tokens(text: str, verbose: bool = False):
-    """Tokenizes a string and returns the spaCy Doc with merged multi-token spans."""
+def analyze_tokens(text_source: str, verbose: bool = False):
+    """Tokenizes a text source and returns the controlled-vocabulary payload object.
+
+    ``text_source`` may be a path to a text file (read here) or the raw text string.
+    The returned payload validates against controlled_vocabulary.models.TokenPayload:
+    it carries ``text`` plus per-token ``ranges``, ``pos``, ``tag`` and ``start_token_index``.
+    """
+    if os.path.isfile(text_source):
+        with open(text_source, "r", encoding="utf-8") as file:
+            text = file.read()
+    else:
+        text = text_source
+
+    if verbose:
+        print(text)
+
     # Load the English NLP model
     try:
         nlp = spacy.load(spacy_model)
@@ -103,9 +117,20 @@ def analyze_tokens(text: str, verbose: bool = False):
                 retokenizer.merge(span, attrs={"POS": "PROPN", "TAG": "NNP"})
 
     if verbose:
-        [print((tok.text, tok.pos_, tok.tag_)) for tok in doc]
+        [(print((tok.text, tok.pos_, tok.tag_))) for tok in doc]
 
-    return doc
+    ranges = [{"start": tok.idx, "length": len(tok.text)} for tok in doc]
+    pos = [tok.pos_ for tok in doc]
+    tag = [tok.tag_ for tok in doc]
+    start_token_index = [tok.idx for tok in doc]
+
+    return {
+        "text": text,
+        "ranges": ranges,
+        "pos": pos,
+        "tag": tag,
+        "start_token_index": start_token_index,
+    }
 
 
 # --- Example Usage ---
@@ -113,29 +138,15 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("-t", "--text_sample", required=True, help="Sample Text for Entity extraction.")
     parser.add_argument("-v", "--verbose", action='store_true', help="Print label outputs.", default=False)
+    parser.add_argument("-o", "--output", required=False, help="Write the payload as JSON to this file (input for vocab_builder.py).")
 
     args = parser.parse_args()
 
-    text_sample_file = args.text_sample
-    verbose = args.verbose
+    payload = analyze_tokens(args.text_sample, verbose=args.verbose)
 
-    with open(text_sample_file, "r", encoding="utf-8") as file:
-        text_sample = file.read()
-        if verbose:
-            print(text_sample)
+    if args.output:
+        with open(args.output, "w", encoding="utf-8") as out_file:
+            json.dump(payload, out_file)
 
-    doc = analyze_tokens(text_sample, verbose=verbose)
-
-    ranges = [{"start": tok.idx, "length": len(tok.text)} for tok in doc]
-    pos = [tok.pos_ for tok in doc]
-    tag = [tok.tag_ for tok in doc]
-
-    payload = {
-        "text": text_sample,
-        "ranges": ranges,
-        "pos": pos,
-        "tag": tag,
-    }
-
-    print(len(ranges))
+    print(len(payload["ranges"]))
     display_text_annotations(payload)

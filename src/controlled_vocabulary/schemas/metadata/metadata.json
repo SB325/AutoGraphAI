@@ -1,0 +1,73 @@
+{
+  "obj_type": "metadata",
+  "Version": "0.1",
+  "Concept": {
+    "Administrative": {
+      "Name": {
+        "Description": "Name of the concept.",
+        "Format": "str",
+        "Example": "Sheldon Bish"
+      },
+      "Access_tags": {
+        "Description": "Labels used to provide a fine grained governance handle that can be used for access control, and/or search",
+        "Format": "list[string]",
+        "Example": ["PII"]
+      },
+      "Vocabulary_id": {
+        "Description": "globally unique id used to identify the vocabulary entry that this metadata object is based on.",
+        "Format": "guid",
+        "Example": "f47ac10b-58cc-4372-a567-0e02b2c3d479"
+      }
+    },
+    "Structural": [
+      {
+        "Instances": {
+          "Source_type": {
+            "Description": "Type or format of data source where concept instance was found.",
+            "Format": "str",
+            "Example": "PDF"
+          },
+          "Source_location": {
+            "Description": "File path or url of document where concept instance was found",
+            "Format": "str",
+            "Example": "/home/sbish/Goldilocks/Chapter_1"
+          },
+          "Filename": {
+            "Description": "Name of document file as listed on filesystem.",
+            "Format": "str",
+            "Example": "Hungry_In_the_woods.pdf"
+          },
+          "Insert_Date": {
+            "Description": "Date of instance capture in unixtime (ms)",
+            "Format": "64 bit long",
+            "Example": 1798320844650
+          },
+          "first_character_index": {
+            "Description": "number of characters leading up to the first character of concept name, inclusive.",
+            "Format": "64 bit long",
+            "Example": "34242"
+          },
+          "Authority": {
+            "Description": "Individuals or entities responsible for this concept extraction.",
+            "Format": "list[string]",
+            "Example": ["Sheldon Bish"]
+          },
+          "Extraction_tools": {
+            "Description": "Tools and models used to perform the concept extraction.",
+            "Format": "list[string]",
+            "Example": ["en_web_sm"]
+          }
+        }
+      }
+    ],
+    "Descriptive": [
+      {
+        "Concept_type": {
+          "Description": "Category of a concept",
+          "Format": "str",
+          "Example": "PERSON, CITY, CURRENCY, COMPANY, etc"
+        }
+      }
+    ]
+  }
+}
